@@ -18,4 +18,7 @@ static inline uint64_t val_to_bits(double val) {
     return *(uint64_t*)&val;
 }
 
+// Callback dispatcher
+void tsn_dispatch_callback(uint64_t callback_id, uint64_t arg1, uint64_t arg2);
+
 #endif
