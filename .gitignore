@@ -1,0 +1,16 @@
+# Compiled files
+*.exe
+*.o
+*.obj
+*.lib
+*.pdb
+
+# Generated TypeScript
+*.ts
+
+# Runtime dependencies (should be installed separately)
+*.dll
+
+# Output files
+*.txt
+!README.txt
