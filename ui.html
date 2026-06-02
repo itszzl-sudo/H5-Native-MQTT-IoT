@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>MQTT IoT Control Panel</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #f5f5f5; }
+        .card { background: white; border-radius: 8px; padding: 20px; margin-bottom: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .status { display: flex; align-items: center; gap: 8px; margin-bottom: 15px; }
+        .status-dot { width: 12px; height: 12px; border-radius: 50%; background: #ccc; }
+        .status-dot.online { background: #4CAF50; }
+        .status-dot.offline { background: #F44336; }
+        .data-row { display: flex; justify-content: space-between; margin: 10px 0; }
+        .data-label { color: #666; }
+        .data-value { font-weight: bold; font-size: 18px; }
+        .relay-status { font-size: 24px; font-weight: bold; margin-top: 10px; }
+        .relay-on { color: #4CAF50; }
+        .relay-off { color: #F44336; }
+        .buttons { display: flex; gap: 10px; }
+        button { padding: 12px 24px; font-size: 16px; border: none; border-radius: 4px; cursor: pointer; }
+        button.on { background: #4CAF50; color: white; }
+        button.off { background: #F44336; color: white; }
+        button:hover { opacity: 0.9; }
+        .trend { font-family: monospace; background: #333; color: #4CAF50; padding: 15px; border-radius: 4px; line-height: 1.4; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="card">
+            <div class="status">
+                <div id="status-dot" class="status-dot"></div>
+                <span id="status-text">Connecting...</span>
+            </div>
+            <div class="data-row">
+                <span class="data-label">Temperature</span>
+                <span class="data-value" id="temp">--°C</span>
+            </div>
+            <div class="data-row">
+                <span class="data-label">Humidity</span>
+                <span class="data-value" id="humidity">--%</span>
+            </div>
+            <div class="relay-status" id="relay">Relay: OFF</div>
+        </div>
+        
+        <div class="card">
+            <h3>Remote Control</h3>
+            <div class="buttons">
+                <button id="btn-on" onclick="sendRelayCommand(1)">Relay ON</button>
+                <button id="btn-off" onclick="sendRelayCommand(0)">Relay OFF</button>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3>Temperature Trend (last 30s)</h3>
+            <div class="trend" id="trend">Waiting for data...</div>
+        </div>
+    </div>
+    
+    <script>
+        let mqttConn = 0;
+        let tempHistory = [];
+        let humidityHistory = [];
+        const MAX_HISTORY = 30;
+        
+        function onMqttMessage(topic, payload) {
+            console.log('Received:', topic, payload);
+            
+            if (topic === '/device/sensor/data') {
+                try {
+                    const data = JSON.parse(payload);
+                    updateStatus(true);
+                    document.getElementById('temp').textContent = data.temp.toFixed(1) + '°C';
+                    document.getElementById('humidity').textContent = data.humidity.toFixed(1) + '%';
+                    
+                    const relayText = data.relay === 1 ? 'Relay: ON' : 'Relay: OFF';
+                    const relayElem = document.getElementById('relay');
+                    relayElem.textContent = relayText;
+                    relayElem.className = 'relay-status ' + (data.relay === 1 ? 'relay-on' : 'relay-off');
+                    
+                    updateTrend(data.temp);
+                } catch (e) {
+                    console.error('Parse error:', e);
+                }
+            }
+        }
+        
+        function updateStatus(online) {
+            const dot = document.getElementById('status-dot');
+            const text = document.getElementById('status-text');
+            if (online) {
+                dot.className = 'status-dot online';
+                text.textContent = 'Device Online';
+            } else {
+                dot.className = 'status-dot offline';
+                text.textContent = 'Device Offline';
+            }
+        }
+        
+        function updateTrend(temp) {
+            tempHistory.push(temp);
+            if (tempHistory.length > MAX_HISTORY) {
+                tempHistory.shift();
+            }
+            
+            const min = Math.min(...tempHistory);
+            const max = Math.max(...tempHistory);
+            const range = max - min || 1;
+            
+            const height = 10;
+            let ascii = '';
+            
+            for (let y = height; y >= 0; y--) {
+                let line = '';
+                for (let i = 0; i < tempHistory.length; i++) {
+                    const normalized = (tempHistory[i] - min) / range;
+                    const barHeight = Math.round(normalized * height);
+                    line += barHeight >= y ? '█' : ' ';
+                }
+                ascii += line + '\n';
+            }
+            
+            const labels = tempHistory.map(t => t.toFixed(0)).join(' ');
+            ascii += labels + '\n';
+            
+            document.getElementById('trend').textContent = ascii;
+        }
+        
+        function sendRelayCommand(state) {
+            const payload = JSON.stringify({ relay: state });
+            mqtt.publish(mqttConn, '/device/cmd/relay', payload);
+            console.log('Sent:', payload);
+        }
+        
+        function main() {
+            mqttConn = mqtt.connect('127.0.0.1', 'tsn-mqtt-client');
+            mqtt.subscribe(mqttConn, '/device/sensor/data', 0);
+            return 0;
+        }
+    </script>
+</body>
+</html>
