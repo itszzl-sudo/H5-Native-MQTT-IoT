@@ -448,6 +448,34 @@ double js_add(double a, double b) {
     // 否则进行数字加法
     return a + b;
 }
+
+// DOM wrapper functions
+double document_createElement(const char* tag) {
+    return bits_to_val(1);
+}
+
+double document_getElementById(const char* id) {
+    return bits_to_val(1);
+}
+
+void element_setAttribute(double elem, const char* name, const char* value) {
+}
+
+void element_textContent(double elem, double text) {
+}
+
+void element_textContent_str(double elem, const char* text) {
+}
+
+double element_appendChild(double parent, double child) {
+    return parent;
+}
+
+void element_addEventListener(double elem, double event_type, double callback_id) {
+}
+
+void element_addEventListener_str(double elem, const char* event_type, double callback_id) {
+}
 double js_sub(double a, double b) { return a - b; }
 double js_mul(double a, double b) { return a * b; }
 double js_div(double a, double b) { return b != 0 ? a / b : bits_to_val(UNDEFINED); }
